@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Branch &amp; Bound Explorer — Interactive Integer Programming</title>
+<style>
+  :root{
+    --bg:#f4f6fb; --card:#fff; --ink:#1b2236; --muted:#6b7490; --line:#e3e7f0;
+    --navy:#14213d; --blue:#2f6fed; --green:#1f9d55; --orange:#e8890c; --red:#d64545; --gray:#9aa3b8; --purple:#7b4fd6;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
+  header{background:linear-gradient(120deg,#14213d,#233a6b);color:#fff;padding:18px 28px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+  header h1{margin:0;font-size:22px;letter-spacing:.3px}
+  header p{margin:2px 0 0;color:#c4cde4;font-size:13px}
+  .badge-top{background:rgba(255,255,255,.12);padding:6px 12px;border-radius:20px;font-size:12px}
+  main{display:grid;grid-template-columns:330px 1fr 390px;gap:16px;padding:16px;max-width:1700px;margin:0 auto}
+  @media(max-width:1250px){main{grid-template-columns:1fr 1fr}.tree-card{grid-column:1/-1;order:-1}}
+  @media(max-width:760px){main{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:0 1px 3px rgba(20,33,61,.05)}
+  .card h2{margin:0 0 10px;font-size:15px;text-transform:uppercase;letter-spacing:.6px;color:var(--navy);display:flex;align-items:center;gap:8px}
+  .card h2 .num{background:var(--navy);color:#fff;border-radius:50%;width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;font-size:12px}
+  .col{display:flex;flex-direction:column;gap:16px}
+  .formul{font-family:"Cambria Math","Times New Roman",serif;font-size:17px;line-height:1.9}
+  .formul input{width:46px;font-size:15px;padding:2px 4px;border:1px solid var(--line);border-radius:5px;text-align:center;font-family:inherit;background:#fafbff}
+  .formul input:focus{outline:2px solid var(--blue);border-color:transparent}
+  .lbl{font-family:-apple-system,"Segoe UI",sans-serif;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;font-weight:600}
+  .relax{margin-top:10px;background:#f1f5ff;border-left:4px solid var(--blue);padding:10px 12px;border-radius:6px;font-size:13px;line-height:1.6}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  select{padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;font-size:13px;width:100%}
+  .field{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}
+  button{border:0;border-radius:8px;padding:9px 14px;font-size:13px;font-weight:600;cursor:pointer;transition:.15s}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .b-primary{background:var(--blue);color:#fff}.b-primary:hover:not(:disabled){background:#1f58d1}
+  .b-green{background:var(--green);color:#fff}.b-green:hover:not(:disabled){background:#178045}
+  .b-ghost{background:#eef1f8;color:var(--ink)}.b-ghost:hover:not(:disabled){background:#e0e5f1}
+  .ctrl{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .speed{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);margin-top:8px}
+  .speed input{flex:1}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .stat{background:#f6f8fc;border-radius:8px;padding:10px}
+  .stat .v{font-size:20px;font-weight:700;color:var(--navy)}
+  .stat .k{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+  .opt{grid-column:1/-1;background:linear-gradient(120deg,#e8f7ee,#f2fbf5);border:1px solid #bfe6cd}
+  .opt .v{color:var(--green)}
+  .tree-card{display:flex;flex-direction:column;min-height:560px;min-width:0}
+  .tree-wrap{flex:1;overflow:auto;border:1px dashed var(--line);border-radius:8px;background:
+     radial-gradient(circle,#e6eaf3 1px,transparent 1px) 0 0/18px 18px;position:relative}
+  .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-bottom:8px}
+  .legend span{display:inline-flex;align-items:center;gap:5px}
+  .sw{width:12px;height:12px;border-radius:3px;display:inline-block}
+  .node{cursor:pointer}
+  .node:hover rect.box{filter:brightness(.97);stroke-width:3}
+  .status{display:inline-block;padding:3px 9px;border-radius:12px;font-size:11px;font-weight:700;color:#fff;text-transform:uppercase;letter-spacing:.4px}
+  .insp table{width:100%;border-collapse:collapse;font-size:13px}
+  .insp td{padding:5px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+  .insp td:first-child{color:var(--muted);width:42%}
+  .note{margin-top:10px;padding:10px;border-radius:6px;background:#fff8ec;border-left:4px solid var(--orange);font-size:13px;line-height:1.5}
+  .log{max-height:260px;overflow:auto;font-size:12.5px;line-height:1.55}
+  .log div{padding:6px 8px;border-bottom:1px solid var(--line);cursor:pointer}
+  .log div:hover{background:#f6f8fc}
+  .log b{color:var(--navy)}
+  .hint{font-size:12px;color:var(--muted);margin-top:6px}
+  .empty{color:var(--muted);font-style:italic}
+  footer{text-align:center;color:var(--muted);font-size:12px;padding:10px 0 24px}
+  kbd{background:#eef1f8;border:1px solid #d7dce8;border-radius:4px;padding:1px 5px;font-size:11px}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>🌳 Branch &amp; Bound Explorer</h1>
+    <p>Watch how Branch-and-Bound solves an Integer Program — one decision at a time.</p>
+  </div>
+  <div class="badge-top">Foundations of Optimization · Extra Credit</div>
+</header>
+
+<main>
+  <!-- LEFT COLUMN -->
+  <div class="col">
+    <div class="card">
+      <h2><span class="num">1</span> Problem Formulation</h2>
+      <div class="formul">
+        <div class="lbl">Maximize</div>
+        z = <input id="c1" value="8"> x<sub>1</sub> + <input id="c2" value="11"> x<sub>2</sub>
+        <div class="lbl" style="margin-top:6px">Subject to</div>
+        <input id="a11" value="5"> x<sub>1</sub> + <input id="a12" value="7"> x<sub>2</sub> ≤ <input id="b1" value="40"><br>
+        <input id="a21" value="4"> x<sub>1</sub> + <input id="a22" value="2"> x<sub>2</sub> ≤ <input id="b2" value="24"><br>
+        x<sub>1</sub>, x<sub>2</sub> ≥ 0, &nbsp; x<sub>1</sub>, x<sub>2</sub> ∈ ℤ
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button class="b-ghost" id="btnDefault">↺ Assignment problem</button>
+      </div>
+      <div class="hint">Coefficients are editable — try your own problem!</div>
+      <div class="relax" id="relax"></div>
+    </div>
+
+    <div class="card">
+      <h2>⚙️ Controls</h2>
+      <div class="field"><span class="lbl">Node selection</span>
+        <select id="selSearch">
+          <option value="dfs">Depth-first (LIFO)</option>
+          <option value="bfs">Breadth-first (FIFO)</option>
+          <option value="best">Best-bound (highest LP z)</option>
+        </select></div>
+      <div class="field"><span class="lbl">Branching variable</span>
+        <select id="selVar">
+          <option value="mostfrac">Most fractional</option>
+          <option value="x1">Prefer x₁</option>
+          <option value="x2">Prefer x₂</option>
+        </select></div>
+      <div class="field"><span class="lbl">Explore first</span>
+        <select id="selDir">
+          <option value="up">"≥" branch (round up)</option>
+          <option value="down">"≤" branch (round down)</option>
+        </select></div>
+      <div class="ctrl">
+        <button class="b-ghost" id="btnBack">◀ Back</button>
+        <button class="b-primary" id="btnStep">Step ▶</button>
+        <button class="b-green" id="btnRun">▶▶ Run all</button>
+        <button class="b-ghost" id="btnReset">⟲ Reset</button>
+      </div>
+      <div class="speed">Speed <input type="range" id="speed" min="150" max="1600" value="700" step="50" style="direction:rtl"></div>
+      <div class="hint">Tip: <kbd>→</kbd> step · <kbd>←</kbd> back · click any node to inspect it.</div>
+    </div>
+
+    <div class="card">
+      <h2><span class="num">5</span> Final Results</h2>
+      <div class="stats">
+        <div class="stat opt"><div class="k">Optimal integer solution</div><div class="v" id="rOpt">—</div></div>
+        <div class="stat"><div class="k">Objective z*</div><div class="v" id="rZ">—</div></div>
+        <div class="stat"><div class="k">Nodes explored</div><div class="v" id="rNodes">0</div></div>
+        <div class="stat"><div class="k">LPs solved</div><div class="v" id="rLP">0</div></div>
+        <div class="stat"><div class="k">Nodes pruned</div><div class="v" id="rPruned">0</div></div>
+        <div class="stat"><div class="k">Root LP bound</div><div class="v" id="rBound">—</div></div>
+        <div class="stat"><div class="k">Optimality gap</div><div class="v" id="rGap">—</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CENTER -->
+  <div class="card tree-card">
+    <h2><span class="num">3</span><span class="num">4</span> Branch-and-Bound Search Tree</h2>
+    <div class="legend">
+      <span><i class="sw" style="background:var(--gray)"></i>Pending</span>
+      <span><i class="sw" style="background:var(--blue)"></i>Branched</span>
+      <span><i class="sw" style="background:var(--green)"></i>Integer (incumbent)</span>
+      <span><i class="sw" style="background:var(--orange)"></i>Pruned by bound</span>
+      <span><i class="sw" style="background:var(--red)"></i>Infeasible</span>
+      <span><i class="sw" style="background:#fff;border:2px solid var(--purple)"></i>Selected</span>
+    </div>
+    <div class="tree-wrap" id="treeWrap"></div>
+    <div class="card" style="margin-top:12px;padding:12px">
+      <h2 style="margin-bottom:6px">📜 Step Log</h2>
+      <div class="log" id="log"></div>
+    </div>
+  </div>
+
+  <!-- RIGHT -->
+  <div class="col">
+    <div class="card insp">
+      <h2>🔍 Node Inspector</h2>
+      <div id="insp"></div>
+    </div>
+    <div class="card">
+      <h2><span class="num">2</span> Feasible Region</h2>
+      <div id="plot"></div>
+      <div class="hint">Light area = LP relaxation · dark area = this node's subproblem · ★ = node's LP optimum · dashed = branching cuts · green ring = incumbent.</div>
+    </div>
+  </div>
+</main>
+<footer>Branch-and-Bound logic and LP solver implemented from scratch in JavaScript · tree generated dynamically.</footer>
+
+<script>
+const EPS = 1e-7, BIG = 1000;
+const COLORS = {pending:'#9aa3b8', branched:'#2f6fed', integer:'#1f9d55', bound:'#e8890c', infeasible:'#d64545', unbounded:'#7b4fd6'};
+const LABELS = {pending:'Pending', branched:'Branched', integer:'Integer', bound:'Pruned (bound)', infeasible:'Infeasible', unbounded:'Unbounded'};
+const SHORT = {pending:'PENDING', branched:'BRANCHED', integer:'INTEGER', bound:'PRUNED', infeasible:'INFEASIBLE', unbounded:'UNBOUNDED'};
+const $ = id => document.getElementById(id);
+let P, S, timer = null;
+
+/* ---------- helpers ---------- */
+function clean(v){ return Math.abs(v - Math.round(v)) < 1e-9 ? Math.round(v) : v; }
+function frac(v){
+  if (Math.abs(v - Math.round(v)) < 1e-9) return null;
+  for (let d = 2; d <= 99; d++){ const n = Math.round(v*d); if (Math.abs(n/d - v) < 1e-9) return `${n}/${d}`; }
+  return null;
+}
+function fmt(v){ v = clean(v); return Number.isInteger(v) ? String(v) : v.toFixed(3); }
+function fmtF(v){ const f = frac(v); return f ? `${fmt(v)} <span style="color:#6b7490">(${f})</span>` : fmt(v); }
+function isInt(x){ return x.every(v => Math.abs(v - Math.round(v)) < 1e-6); }
+function sub(i){ return i === 0 ? '₁' : '₂'; }
+
+function readProblem(){
+  const g = id => parseFloat($(id).value) || 0;
+  P = { c:[g('c1'), g('c2')], A:[[g('a11'), g('a12')], [g('a21'), g('a22')]], b:[g('b1'), g('b2')] };
+}
+
+/* ---------- LP solver (2 variables, vertex enumeration of the polyhedron) ---------- */
+function solveLP(lo, hi){
+  const cons = [];
+  P.A.forEach((r, i) => cons.push({a:r.slice(), b:P.b[i]}));
+  for (let j = 0; j < 2; j++){
+    const e = [0,0]; e[j] = -1; cons.push({a:e, b:-lo[j]});
+    const f = [0,0]; f[j] = 1; cons.push({a:f, b:isFinite(hi[j]) ? hi[j] : BIG, art:!isFinite(hi[j])});
+  }
+  const verts = [];
+  for (let i = 0; i < cons.length; i++) for (let k = i+1; k < cons.length; k++){
+    const A = cons[i], B = cons[k];
+    const det = A.a[0]*B.a[1] - A.a[1]*B.a[0];
+    if (Math.abs(det) < 1e-12) continue;
+    const x = (A.b*B.a[1] - A.a[1]*B.b) / det;
+    const y = (A.a[0]*B.b - A.b*B.a[0]) / det;
+    if (cons.every(c => c.a[0]*x + c.a[1]*y <= c.b + 1e-7)){
+      const p = [clean(x), clean(y)];
+      if (!verts.some(v => Math.abs(v[0]-p[0]) < 1e-9 && Math.abs(v[1]-p[1]) < 1e-9)) verts.push(p);
+    }
+  }
+  if (!verts.length) return {feasible:false, verts:[]};
+  let best = null, bz = -Infinity;
+  verts.forEach(v => { const z = P.c[0]*v[0] + P.c[1]*v[1]; if (z > bz + 1e-9){ bz = z; best = v; } });
+  const unbounded = best.some((v, j) => !isFinite(hi[j]) && v >= BIG - 1e-6);
+  return {feasible:true, x:best, z:clean(bz), verts, unbounded};
+}
+
+/* ---------- Branch & Bound state machine ---------- */
+function makeNode(parent, lo, hi, label, prio){
+  const n = {id:S.nodes.length, parent, children:[], lo, hi, label,
+             depth: parent == null ? 0 : S.nodes[parent].depth + 1,
+             status:'pending', prio, lp:null, order:null, note:''};
+  S.nodes.push(n);
+  if (parent != null) S.nodes[parent].children.push(n.id);
+  return n;
+}
+
+function reset(){
+  stopRun();
+  readProblem();
+  S = {nodes:[], queue:[], inc:null, step:0, lpCount:0, done:false, log:[], selected:0};
+  S.root = solveLP([0,0], [Infinity, Infinity]);
+  makeNode(null, [0,0], [Infinity, Infinity], 'Root (LP relaxation)', null);
+  S.queue.push(0);
+  render();
+}
+
+function pickNext(){
+  const mode = $('selSearch').value;
+  let idx;
+  if (mode === 'dfs') idx = S.queue.length - 1;
+  else if (mode === 'bfs') idx = 0;
+  else {
+    idx = 0;
+    S.queue.forEach((id, i) => {
+      const p = S.nodes[id].prio ?? Infinity, q = S.nodes[S.queue[idx]].prio ?? Infinity;
+      if (p >= q) idx = i;
+    });
+  }
+  return S.queue.splice(idx, 1)[0];
+}
+
+function chooseVar(x){
+  const fr = x.map(v => Math.abs(v - Math.round(v)) > 1e-6);
+  const mode = $('selVar').value;
+  if (mode === 'x1') return fr[0] ? 0 : 1;
+  if (mode === 'x2') return fr[1] ? 1 : 0;
+  const d = x.map((v, j) => fr[j] ? Math.abs((v - Math.floor(v)) - 0.5) : Infinity);
+  return d[0] <= d[1] ? 0 : 1;
+}
+
+function step(){
+  if (S.done) return false;
+  if (!S.queue.length){ finish(); return false; }
+  const id = pickNext(), n = S.nodes[id];
+  n.order = ++S.step;
+  let msg;
+
+  if (S.inc && n.prio != null && n.prio <= S.inc.z + EPS){
+    n.status = 'bound';
+    n.note = `Parent's LP bound z = ${fmt(n.prio)} ≤ incumbent z = ${fmt(S.inc.z)}. This subtree can't beat the best integer solution, so it is pruned without solving its LP.`;
+    msg = `Node ${id} (${n.label}): pruned by bound before solving (parent bound ${fmt(n.prio)} ≤ ${fmt(S.inc.z)}).`;
+  } else {
+    const lp = solveLP(n.lo, n.hi); n.lp = lp; S.lpCount++;
+    if (!lp.feasible){
+      n.status = 'infeasible';
+      n.note = 'The LP of this subproblem has no feasible solution → prune by infeasibility.';
+      msg = `Node ${id} (${n.label}): LP infeasible → pruned.`;
+    } else if (lp.unbounded){
+      n.status = 'unbounded';
+      n.note = 'The LP relaxation is unbounded. Branch-and-Bound stops.';
+      msg = `Node ${id}: LP unbounded → stop.`;
+      S.queue = [];
+    } else if (S.inc && lp.z <= S.inc.z + EPS){
+      n.status = 'bound';
+      n.note = `LP bound z = ${fmt(lp.z)} ≤ incumbent z = ${fmt(S.inc.z)}. Nothing in this subtree can do better → prune by bound.`;
+      msg = `Node ${id} (${n.label}): z = ${fmt(lp.z)} ≤ incumbent ${fmt(S.inc.z)} → pruned by bound.`;
+    } else if (isInt(lp.x)){
+      n.status = 'integer';
+      const prev = S.inc;
+      S.inc = {x:lp.x.map(Math.round), z:lp.z, node:id};
+      n.note = `The LP solution is already integer! It becomes the new incumbent (best integer solution so far)` +
+               (prev ? `, replacing z = ${fmt(prev.z)}.` : '.') + ' No need to branch further here.';
+      msg = `Node ${id} (${n.label}): integer solution x = (${S.inc.x.join(', ')}), z = ${fmt(lp.z)} → NEW INCUMBENT.`;
+    } else {
+      const j = chooseVar(lp.x), v = lp.x[j], fl = Math.floor(v);
+      const hiL = n.hi.slice(); hiL[j] = Math.min(hiL[j], fl);
+      const loR = n.lo.slice(); loR[j] = Math.max(loR[j], fl + 1);
+      const L = makeNode(id, n.lo.slice(), hiL, `x${sub(j)} ≤ ${fl}`, lp.z);
+      const R = makeNode(id, loR, n.hi.slice(), `x${sub(j)} ≥ ${fl + 1}`, lp.z);
+      const upFirst = $('selDir').value === 'up';
+      const first = upFirst ? R : L, second = upFirst ? L : R;
+      if ($('selSearch').value === 'dfs') S.queue.push(second.id, first.id);
+      else S.queue.push(first.id, second.id);
+      n.status = 'branched'; n.branchVar = j;
+      n.note = `x${sub(j)} = ${fmt(v)} is fractional. Split into two subproblems: x${sub(j)} ≤ ${fl} and x${sub(j)} ≥ ${fl + 1} ` +
+               `(removes ${fl} < x${sub(j)} < ${fl + 1}, keeps every integer point). This node's z = ${fmt(lp.z)} is an upper bound for both children.`;
+      msg = `Node ${id} (${n.label}): LP x = (${fmt(lp.x[0])}, ${fmt(lp.x[1])}), z = ${fmt(lp.z)} → branch on x${sub(j)} (nodes ${L.id}, ${R.id}).`;
+    }
+  }
+  S.log.push({id, text:`<b>Step ${S.step}.</b> ${msg}`});
+  S.selected = id;
+  if (!S.queue.length) finish();
+  return true;
+}
+
+function finish(){
+  if (S.done) return;
+  S.done = true;
+  S.log.push({id:S.inc ? S.inc.node : 0, text: S.inc
+    ? `<b>✅ Done.</b> No pending nodes left. Optimal integer solution x = (${S.inc.x.join(', ')}), z* = ${fmt(S.inc.z)}.`
+    : `<b>❌ Done.</b> No feasible integer solution exists.`});
+}
+
+/* ---------- UI actions ---------- */
+function doStep(){ step(); render(); }
+function back(){
+  stopRun();
+  const k = S.step - 1;
+  reset();
+  for (let i = 0; i < k; i++) step();
+  render();
+}
+function runAll(){
+  if (timer){ stopRun(); return; }
+  if (S.done) return;
+  $('btnRun').textContent = '❚❚ Pause';
+  timer = setInterval(() => { if (!step()) stopRun(); render(); if (S.done) stopRun(); }, +$('speed').value);
+}
+function stopRun(){ if (timer){ clearInterval(timer); timer = null; } $('btnRun').textContent = '▶▶ Run all'; }
+
+/* ---------- rendering ---------- */
+function render(){
+  renderRelax(); renderTree(); renderInspector(); renderPlot(); renderLog(); renderResults();
+  $('btnStep').disabled = S.done;
+  $('btnRun').disabled = S.done && !timer;
+  $('btnBack').disabled = S.step === 0;
+}
+
+function renderRelax(){
+  const r = S.root;
+  if (!r.feasible){ $('relax').innerHTML = '<b>LP relaxation:</b> infeasible.'; return; }
+  if (r.unbounded){ $('relax').innerHTML = '<b>LP relaxation:</b> unbounded.'; return; }
+  $('relax').innerHTML = `<b>LP relaxation</b> (drop x ∈ ℤ):<br>
+    x₁ = ${fmtF(r.x[0])}, &nbsp;x₂ = ${fmtF(r.x[1])}<br>
+    z<sub>LP</sub> = ${fmtF(r.z)} &nbsp;→ upper bound on the integer optimum.
+    ${isInt(r.x) ? '<br>Already integer — it is optimal!' : '<br>Not integer → Branch-and-Bound is needed.'}`;
+}
+
+function layout(){
+  let leaf = 0; const pos = {}; let maxD = 0;
+  (function rec(id){
+    const n = S.nodes[id]; maxD = Math.max(maxD, n.depth);
+    if (!n.children.length) pos[id] = {x:leaf++, y:n.depth};
+    else { n.children.forEach(rec); const xs = n.children.map(c => pos[c].x);
+           pos[id] = {x:(Math.min(...xs) + Math.max(...xs)) / 2, y:n.depth}; }
+  })(0);
+  return {pos, leaves:leaf, maxD};
+}
+
+function renderTree(){
+  const {pos, leaves, maxD} = layout();
+  const BW = 168, BH = 74, GX = 186, GY = 125, M = 20;
+  const wrap = $('treeWrap');
+  const W = Math.max(leaves * GX + M*2, wrap.clientWidth - 4), H = (maxD + 1) * GY + M*2;
+  const off = (W - leaves*GX) / 2;
+  const cx = id => off + pos[id].x * GX + GX/2, cy = id => M + pos[id].y * GY;
+  let s = `<svg width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI,Roboto,sans-serif">`;
+  S.nodes.forEach(n => { if (n.parent == null) return;
+    const x1 = cx(n.parent), y1 = cy(n.parent) + BH, x2 = cx(n.id), y2 = cy(n.id);
+    const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+    s += `<path d="M${x1},${y1} C${x1},${my} ${x2},${my} ${x2},${y2}" fill="none" stroke="#b7bfd3" stroke-width="2"/>`;
+    s += `<rect x="${mx-38}" y="${my-11}" width="76" height="22" rx="11" fill="#14213d"/>
+          <text x="${mx}" y="${my+4}" text-anchor="middle" fill="#fff" font-size="12" font-weight="600">${n.label}</text>`;
+  });
+  S.nodes.forEach(n => {
+    const x = cx(n.id) - BW/2, y = cy(n.id), col = COLORS[n.status], sel = n.id === S.selected;
+    const isInc = S.inc && S.inc.node === n.id;
+    let l2 = '', l3 = '';
+    if (n.lp && n.lp.feasible && !n.lp.unbounded){ l2 = `z = ${fmt(n.lp.z)}`; l3 = `x = (${fmt(n.lp.x[0])}, ${fmt(n.lp.x[1])})`; }
+    else if (n.lp && !n.lp.feasible){ l2 = 'LP infeasible'; l3 = '✗'; }
+    else if (n.status === 'bound'){ l2 = 'not solved'; l3 = `bound ${fmt(n.prio)}`; }
+    else { l2 = 'waiting…'; l3 = n.prio != null ? `parent z ${fmt(n.prio)}` : ''; }
+    s += `<g class="node" onclick="selectNode(${n.id})">`;
+    if (sel) s += `<rect x="${x-5}" y="${y-5}" width="${BW+10}" height="${BH+10}" rx="14" fill="none" stroke="#7b4fd6" stroke-width="3"/>`;
+    s += `<rect class="box" x="${x}" y="${y}" width="${BW}" height="${BH}" rx="10" fill="#fff" stroke="${col}" stroke-width="2" ${n.status==='pending'?'stroke-dasharray="5 4"':''}/>
+          <rect x="${x}" y="${y}" width="${BW}" height="22" rx="10" fill="${col}"/>
+          <rect x="${x}" y="${y+12}" width="${BW}" height="10" fill="${col}"/>
+          <text x="${x+8}" y="${y+15}" fill="#fff" font-size="11.5" font-weight="700">Node ${n.id}${n.order ? ' · #' + n.order : ''}</text>
+          <text x="${x+BW-8}" y="${y+15}" fill="#fff" font-size="10.5" text-anchor="end">${isInc ? '★ BEST' : SHORT[n.status]}</text>
+          <text x="${x+BW/2}" y="${y+42}" text-anchor="middle" font-size="14" font-weight="700" fill="#1b2236">${l2}</text>
+          <text x="${x+BW/2}" y="${y+61}" text-anchor="middle" font-size="12" fill="#6b7490">${l3}</text></g>`;
+  });
+  s += '</svg>';
+  wrap.innerHTML = s;
+  const sel = S.nodes[S.selected];
+  if (sel) wrap.scrollTo({left: Math.max(0, cx(sel.id) - wrap.clientWidth/2), top: Math.max(0, cy(sel.id) - wrap.clientHeight/2), behavior:'smooth'});
+}
+
+function selectNode(id){ S.selected = id; renderTree(); renderInspector(); renderPlot(); }
+
+function pathOf(n){ const p = []; while (n.parent != null){ p.unshift(n.label); n = S.nodes[n.parent]; } return p; }
+
+function renderInspector(){
+  const n = S.nodes[S.selected];
+  const path = pathOf(n);
+  const col = COLORS[n.status];
+  let lpTxt = '<span class="empty">not solved yet</span>';
+  if (n.lp){
+    if (!n.lp.feasible) lpTxt = 'Infeasible';
+    else if (n.lp.unbounded) lpTxt = 'Unbounded';
+    else lpTxt = `x₁ = ${fmtF(n.lp.x[0])}<br>x₂ = ${fmtF(n.lp.x[1])}<br><b>z = ${fmtF(n.lp.z)}</b>`;
+  } else if (n.status === 'bound') lpTxt = '<span class="empty">skipped (pruned by parent bound)</span>';
+  const bounds = [0,1].map(j => `${n.lo[j]} ≤ x${sub(j)} ≤ ${isFinite(n.hi[j]) ? n.hi[j] : '∞'}`).join('<br>');
+  $('insp').innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <b style="font-size:16px">Node ${n.id}</b><span class="status" style="background:${col}">${LABELS[n.status]}</span></div>
+    <table>
+      <tr><td>Explored at step</td><td>${n.order ?? '—'}</td></tr>
+      <tr><td>Depth</td><td>${n.depth}</td></tr>
+      <tr><td>Branching constraints</td><td>${path.length ? path.join('<br>') : 'none (root)'}</td></tr>
+      <tr><td>Variable bounds</td><td>${bounds}</td></tr>
+      <tr><td>LP solution</td><td>${lpTxt}</td></tr>
+      <tr><td>Incumbent when explored</td><td>${S.inc ? `z = ${fmt(S.inc.z)} (current best)` : 'none yet'}</td></tr>
+    </table>
+    ${n.note ? `<div class="note"><b>Decision:</b> ${n.note}</div>` : `<div class="note">This node is waiting in the queue. Press <b>Step</b> to process the next node.</div>`}`;
+}
+
+function renderPlot(){
+  const n = S.nodes[S.selected];
+  const W = 360, H = 320, pad = 36;
+  const base = S.root;
+  if (!base.feasible || base.unbounded){ $('plot').innerHTML = '<p class="empty">Region cannot be drawn.</p>'; return; }
+  let xm = 1, ym = 1;
+  base.verts.forEach(v => { xm = Math.max(xm, v[0]); ym = Math.max(ym, v[1]); });
+  xm = Math.ceil(xm * 1.12 + 0.5); ym = Math.ceil(ym * 1.12 + 0.5);
+  const sx = x => pad + x / xm * (W - pad - 12), sy = y => H - pad - y / ym * (H - pad - 12);
+  const poly = vs => { if (!vs.length) return '';
+    const c = [vs.reduce((a,v)=>a+v[0],0)/vs.length, vs.reduce((a,v)=>a+v[1],0)/vs.length];
+    return vs.slice().sort((a,b)=>Math.atan2(a[1]-c[1],a[0]-c[0]) - Math.atan2(b[1]-c[1],b[0]-c[0]))
+             .map(v=>`${sx(v[0])},${sy(v[1])}`).join(' '); };
+  const stepX = xm > 20 ? 5 : 1, stepY = ym > 20 ? 5 : 1;
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI,sans-serif" font-size="10">`;
+  for (let i = 0; i <= xm; i += stepX) s += `<line x1="${sx(i)}" y1="${sy(0)}" x2="${sx(i)}" y2="${sy(ym)}" stroke="#eef1f7"/><text x="${sx(i)}" y="${sy(0)+13}" text-anchor="middle" fill="#6b7490">${i}</text>`;
+  for (let i = 0; i <= ym; i += stepY) s += `<line x1="${sx(0)}" y1="${sy(i)}" x2="${sx(xm)}" y2="${sy(i)}" stroke="#eef1f7"/><text x="${sx(0)-7}" y="${sy(i)+3}" text-anchor="end" fill="#6b7490">${i}</text>`;
+  s += `<line x1="${sx(0)}" y1="${sy(0)}" x2="${sx(xm)}" y2="${sy(0)}" stroke="#1b2236"/><line x1="${sx(0)}" y1="${sy(0)}" x2="${sx(0)}" y2="${sy(ym)}" stroke="#1b2236"/>
+        <text x="${sx(xm)}" y="${sy(0)+26}" text-anchor="end" font-size="12" fill="#1b2236">x₁</text>
+        <text x="${sx(0)-24}" y="${sy(ym)+4}" font-size="12" fill="#1b2236">x₂</text>`;
+  s += `<polygon points="${poly(base.verts)}" fill="#2f6fed" fill-opacity=".12" stroke="#2f6fed" stroke-opacity=".5"/>`;
+  P.A.forEach((r, i) => {
+    const pts = [];
+    if (Math.abs(r[1]) > 1e-12){ [0, xm].forEach(x => pts.push([x, (P.b[i] - r[0]*x) / r[1]])); }
+    if (Math.abs(r[0]) > 1e-12){ [0, ym].forEach(y => pts.push([(P.b[i] - r[1]*y) / r[0], y])); }
+    const inb = pts.filter(p => p[0] >= -1e-9 && p[0] <= xm + 1e-9 && p[1] >= -1e-9 && p[1] <= ym + 1e-9);
+    if (inb.length >= 2){ const [a, b] = [inb[0], inb.find(p => Math.hypot(p[0]-inb[0][0], p[1]-inb[0][1]) > 1e-6) || inb[1]];
+      s += `<line x1="${sx(a[0])}" y1="${sy(a[1])}" x2="${sx(b[0])}" y2="${sy(b[1])}" stroke="#2f6fed" stroke-width="1.5"/>`; }
+  });
+  const reg = solveLP(n.lo, n.hi);
+  if (reg.feasible){
+    if (reg.verts.length >= 3) s += `<polygon points="${poly(reg.verts)}" fill="#7b4fd6" fill-opacity=".35" stroke="#7b4fd6" stroke-width="2"/>`;
+    else if (reg.verts.length === 2) s += `<line x1="${sx(reg.verts[0][0])}" y1="${sy(reg.verts[0][1])}" x2="${sx(reg.verts[1][0])}" y2="${sy(reg.verts[1][1])}" stroke="#7b4fd6" stroke-width="4"/>`;
+  }
+  [0,1].forEach(j => {
+    const lines = [];
+    if (n.lo[j] > 0) lines.push(n.lo[j]);
+    if (isFinite(n.hi[j])) lines.push(n.hi[j]);
+    lines.forEach(v => {
+      s += j === 0 ? `<line x1="${sx(v)}" y1="${sy(0)}" x2="${sx(v)}" y2="${sy(ym)}" stroke="#d64545" stroke-width="1.5" stroke-dasharray="5 4"/>`
+                   : `<line x1="${sx(0)}" y1="${sy(v)}" x2="${sx(xm)}" y2="${sy(v)}" stroke="#d64545" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+    });
+  });
+  if (xm * ym <= 2500){
+    for (let i = 0; i <= xm; i++) for (let k = 0; k <= ym; k++){
+      const feas = P.A.every((r, q) => r[0]*i + r[1]*k <= P.b[q] + 1e-9);
+      const inNode = feas && i >= n.lo[0] && i <= n.hi[0] && k >= n.lo[1] && k <= n.hi[1];
+      s += `<circle cx="${sx(i)}" cy="${sy(k)}" r="${inNode ? 3.2 : 2}" fill="${inNode ? '#1b2236' : feas ? '#8d97b0' : '#d6dbe7'}"/>`;
+    }
+  }
+  if (S.inc) s += `<circle cx="${sx(S.inc.x[0])}" cy="${sy(S.inc.x[1])}" r="8" fill="none" stroke="#1f9d55" stroke-width="3"/>`;
+  if (n.lp && n.lp.feasible && !n.lp.unbounded){
+    const [x, y] = n.lp.x, z = n.lp.z;
+    if (Math.abs(P.c[1]) > 1e-12){
+      const ya = z / P.c[1], yb = (z - P.c[0]*xm) / P.c[1];
+      s += `<line x1="${sx(0)}" y1="${sy(ya)}" x2="${sx(xm)}" y2="${sy(yb)}" stroke="#e8890c" stroke-width="1.5" stroke-dasharray="2 3" clip-path="url(#clp)"/>`;
+    }
+    const X = sx(x), Y = sy(y), star = [...Array(10)].map((_, i) => { const r = i % 2 ? 4 : 10, a = Math.PI/5*i - Math.PI/2; return `${X + r*Math.cos(a)},${Y + r*Math.sin(a)}`; }).join(' ');
+    s += `<polygon points="${star}" fill="#e8890c" stroke="#fff" stroke-width="1"/>
+          <text x="${X+12}" y="${Y-8}" font-size="11" font-weight="700" fill="#1b2236">(${fmt(x)}, ${fmt(y)})</text>`;
+  }
+  s += `<defs><clipPath id="clp"><rect x="${sx(0)}" y="${sy(ym)}" width="${sx(xm)-sx(0)}" height="${sy(0)-sy(ym)}"/></clipPath></defs></svg>`;
+  $('plot').innerHTML = `<div class="lbl" style="margin-bottom:4px">Node ${n.id}: ${pathOf(n).join(', ') || 'LP relaxation'}</div>` + s;
+}
+
+function renderLog(){
+  const el = $('log');
+  el.innerHTML = S.log.length ? S.log.map(l => `<div onclick="selectNode(${l.id})">${l.text}</div>`).join('')
+                              : '<div class="empty">Press <b>Step ▶</b> to start. The root node is the LP relaxation.</div>';
+  el.scrollTop = el.scrollHeight;
+}
+
+function renderResults(){
+  const explored = S.nodes.filter(n => n.order != null).length;
+  const pruned = S.nodes.filter(n => n.status === 'bound' || n.status === 'infeasible').length;
+  $('rNodes').textContent = explored;
+  $('rLP').textContent = S.lpCount;
+  $('rPruned').textContent = pruned;
+  $('rBound').textContent = S.root.feasible && !S.root.unbounded ? fmt(S.root.z) : '—';
+  if (S.inc){
+    $('rOpt').innerHTML = `x₁ = ${S.inc.x[0]}, x₂ = ${S.inc.x[1]}${S.done ? '' : ' <span style="font-size:12px;color:#6b7490">(incumbent so far)</span>'}`;
+    $('rZ').textContent = fmt(S.inc.z);
+    let ub = S.done ? S.inc.z : Math.max(S.inc.z, ...S.queue.map(id => S.nodes[id].prio ?? S.root.z));
+    $('rGap').textContent = (Math.abs(S.inc.z) > 1e-9 ? ((ub - S.inc.z) / Math.abs(S.inc.z) * 100).toFixed(2) : '0.00') + '%';
+  } else {
+    $('rOpt').textContent = S.done ? 'No feasible integer solution' : '—';
+    $('rZ').textContent = '—'; $('rGap').textContent = '—';
+  }
+}
+
+/* ---------- wiring ---------- */
+$('btnStep').onclick = doStep;
+$('btnBack').onclick = back;
+$('btnRun').onclick = runAll;
+$('btnReset').onclick = reset;
+$('btnDefault').onclick = () => {
+  Object.entries({c1:8, c2:11, a11:5, a12:7, b1:40, a21:4, a22:2, b2:24}).forEach(([k, v]) => $(k).value = v);
+  reset();
+};
+['c1','c2','a11','a12','b1','a21','a22','b2'].forEach(id => $(id).addEventListener('change', reset));
+['selSearch','selVar','selDir'].forEach(id => $(id).addEventListener('change', reset));
+$('speed').addEventListener('change', () => { if (timer){ stopRun(); runAll(); } });
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'ArrowRight') doStep();
+  if (e.key === 'ArrowLeft' && S.step > 0) back();
+});
+window.addEventListener('resize', renderTree);
+reset();
+</script>
+</body>
+</html>
